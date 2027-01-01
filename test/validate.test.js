@@ -139,3 +139,44 @@ test("throws an error when extra properties are specified while additionalProper
     "Row 2: property 'name' is not allowed",
   );
 });
+
+test("names the column for every rule on a column", async () => {
+  const parsed = await parseCsv("item,qty,unit\nbolt,500,xx");
+
+  const rules = {
+    properties: {
+      item: {
+        type: "string",
+        pattern: "^[A-Z]",
+      },
+      qty: {
+        type: "number",
+        maximum: 100,
+      },
+      unit: {
+        enum: ["EA", "KG"],
+      },
+    },
+  };
+
+  await expect(validate(parsed, rules)).rejects.toThrow(
+    "Row 2: 'item' must match pattern \"^[A-Z]\"\nRow 2: 'qty' must be <= 100\nRow 2: 'unit' must be equal to one of the allowed values",
+  );
+});
+
+test("validates more than one file with the same rules when they have an $id", async () => {
+  const rules = {
+    $id: "https://example.com/stock.json",
+    properties: {
+      qty: {
+        type: "number",
+      },
+    },
+  };
+
+  const first = await parseCsv("item,qty\nbolt,5");
+  const second = await parseCsv("item,qty\nnut,7");
+
+  expect(await validate(first, rules)).toBe(true);
+  expect(await validate(second, rules)).toBe(true);
+});

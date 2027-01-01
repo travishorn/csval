@@ -1,7 +1,5 @@
 import Ajv from "ajv";
 
-const ajv = new Ajv.default({ allErrors: true, coerceTypes: true });
-
 /**
  * Validates parsed CSV data against provided JSON schema rules.
  *
@@ -14,6 +12,8 @@ const ajv = new Ajv.default({ allErrors: true, coerceTypes: true });
 export async function validate(parsed, rules = {}) {
   /** @type {string[]} */
   const errors = [];
+  // A new instance each time, since ajv refuses a second schema with the same $id
+  const ajv = new Ajv.default({ allErrors: true, coerceTypes: true });
   const schema = Object.assign({ type: "object" }, rules);
   const coerce = ajv.compile(schema);
 
@@ -24,12 +24,6 @@ export async function validate(parsed, rules = {}) {
     if (!valid && ajv.errors) {
       ajv.errors.forEach((/** @type {import('ajv').ErrorObject} */ error) => {
         switch (error.keyword) {
-          case "type":
-          case "minimum":
-            errors.push(
-              `Row ${i + 2}: '${error.instancePath.slice(1)}' ${error.message}`,
-            );
-            break;
           case "additionalProperties":
             errors.push(
               `Row ${i + 2}: property '${
@@ -38,7 +32,11 @@ export async function validate(parsed, rules = {}) {
             );
             break;
           default:
-            errors.push(`Row ${i + 2}: ${error.message}`);
+            errors.push(
+              error.instancePath
+                ? `Row ${i + 2}: '${error.instancePath.slice(1)}' ${error.message}`
+                : `Row ${i + 2}: ${error.message}`,
+            );
         }
       });
     }
